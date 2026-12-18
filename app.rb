@@ -112,11 +112,15 @@ end
 
 before do
   if request.host == 'ragchew.app' || request.host == 'www.ragchew.app'
+    halt erb(:app_landing, layout: false) if request.path == '/'
+
     redirect "https://ragchew.site#{request.fullpath}", 302
     return
   end
 
   if params[:domain] == 'ragchew.app'
+    halt erb(:app_landing, layout: false) if request.path == '/'
+
     redirect 'https://ragchew.site/', 302
     return
   end

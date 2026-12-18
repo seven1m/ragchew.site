@@ -63,11 +63,22 @@ RSpec.describe 'canonical URLs' do
     expect(last_response.headers['location']).to eq('https://ragchew.site/about?source=app')
   end
 
-  it 'redirects the app-domain preview parameter to the ragchew.site root' do
+  ['ragchew.app', 'www.ragchew.app'].each do |host|
+    it "serves the app landing page on #{host}" do
+      header 'Host', host
+      get '/?source=app'
+
+      expect(last_response.status).to eq(200)
+      expect(last_response.body).to include('Amateur Radio Net Tracker')
+      expect(last_response.body).not_to include('rel="canonical"')
+    end
+  end
+
+  it 'serves the app landing page with the preview parameter' do
     header 'Host', 'ragchew.site'
     get '/?domain=ragchew.app'
 
-    expect(last_response.status).to eq(302)
-    expect(last_response.headers['location']).to eq('https://ragchew.site/')
+    expect(last_response.status).to eq(200)
+    expect(last_response.body).to include('Amateur Radio Net Tracker')
   end
 end
