@@ -2,88 +2,73 @@
   "lockfile_version": "1",
   "packages": {
     "gcc@latest": {
-      "last_modified": "2024-10-13T23:44:06Z",
-      "resolved": "github:NixOS/nixpkgs/d4f247e89f6e10120f911e2e2d2254a050d0f732#gcc14",
+      "last_modified": "2026-10-02T22:55:44Z",
+      "resolved": "github:NixOS/nixpkgs/55ba7f49ef2962b42cbd126522b7df5f95037679#gcc",
       "source": "devbox-search",
-      "version": "14.2.0",
+      "version": "16.2.0",
       "systems": {
         "aarch64-darwin": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/i7xyzzqixlsyq6dagdldkdflps0d4lw9-gcc-wrapper-14.2.0",
+              "path": "/nix/store/sc0yfj74svyg3addnjkqkhk0c9xzb2rr-gcc-wrapper-16.2.0",
               "default": true
             },
             {
               "name": "man",
-              "path": "/nix/store/g2sls67kga8y4vb6097kpdb3zpmqdxpy-gcc-wrapper-14.2.0-man",
+              "path": "/nix/store/lx66zprkzw9qc2w2khrim7kx9k2gl33m-gcc-wrapper-16.2.0-man",
               "default": true
             },
             {
               "name": "info",
-              "path": "/nix/store/d85ya5fs8z8kyydq2dawhxpx85kpxlyq-gcc-wrapper-14.2.0-info"
+              "path": "/nix/store/c6h3s4vv77ifmdsxd43198cjwafby0b2-gcc-wrapper-16.2.0-info"
             }
           ],
-          "store_path": "/nix/store/i7xyzzqixlsyq6dagdldkdflps0d4lw9-gcc-wrapper-14.2.0"
+          "store_path": "/nix/store/sc0yfj74svyg3addnjkqkhk0c9xzb2rr-gcc-wrapper-16.2.0"
         },
         "aarch64-linux": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/91w4jfrvvvnwiy8h5vvwl5ki1miysp0m-gcc-wrapper-14.2.0",
+              "path": "/nix/store/99zij8qfs8wzbb2njrj18ys8hpnrcj3p-gcc-wrapper-16.2.0",
               "default": true
             },
             {
               "name": "man",
-              "path": "/nix/store/n128szf2n94kbdw498x554gnqk62mggi-gcc-wrapper-14.2.0-man",
+              "path": "/nix/store/f6d10df52dpp9scf73gaingmmaz3k09g-gcc-wrapper-16.2.0-man",
               "default": true
             },
             {
               "name": "info",
-              "path": "/nix/store/jk5p5xjpxlc0w06mcfm6apqvaasa4y6j-gcc-wrapper-14.2.0-info"
+              "path": "/nix/store/322qdsgm2r9cay8hy5pamf5zb9wnspm9-gcc-wrapper-16.2.0-info"
             }
           ],
-          "store_path": "/nix/store/91w4jfrvvvnwiy8h5vvwl5ki1miysp0m-gcc-wrapper-14.2.0"
-        },
-        "x86_64-darwin": {
-          "outputs": [
-            {
-              "name": "out",
-              "path": "/nix/store/ax2r7y06m9inrnwr2vh4qla9wf5nyl5s-gcc-wrapper-14.2.0",
-              "default": true
-            },
-            {
-              "name": "man",
-              "path": "/nix/store/1mglmkihmxlnyx68hnnlfd95pp7ljihx-gcc-wrapper-14.2.0-man",
-              "default": true
-            },
-            {
-              "name": "info",
-              "path": "/nix/store/dmm3vkf6f8vnlb3q0l3p5g8lrbj8dwyq-gcc-wrapper-14.2.0-info"
-            }
-          ],
-          "store_path": "/nix/store/ax2r7y06m9inrnwr2vh4qla9wf5nyl5s-gcc-wrapper-14.2.0"
+          "store_path": "/nix/store/99zij8qfs8wzbb2njrj18ys8hpnrcj3p-gcc-wrapper-16.2.0"
         },
         "x86_64-linux": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/wc33h9gzwcb1z68m4jvyilpp99pvr82x-gcc-wrapper-14.2.0",
+              "path": "/nix/store/j1938gsbvbhkyz4kbmvjk56r479mkw3s-gcc-wrapper-16.2.0",
               "default": true
             },
             {
               "name": "man",
-              "path": "/nix/store/flv3pqxd5p5wd0xhd8afqan2iqj9b5q1-gcc-wrapper-14.2.0-man",
+              "path": "/nix/store/2k4gc6qmvqrglbfs5xbgx2b3rdbkcd96-gcc-wrapper-16.2.0-man",
               "default": true
             },
             {
               "name": "info",
-              "path": "/nix/store/siwbfhvqra6p787j77r0wrs16gr5i4n9-gcc-wrapper-14.2.0-info"
+              "path": "/nix/store/d9sclwji6aqjdgs56p9mcjrq5p0859wl-gcc-wrapper-16.2.0-info"
             }
           ],
-          "store_path": "/nix/store/wc33h9gzwcb1z68m4jvyilpp99pvr82x-gcc-wrapper-14.2.0"
+          "store_path": "/nix/store/j1938gsbvbhkyz4kbmvjk56r479mkw3s-gcc-wrapper-16.2.0"
         }
       }
+    },
+    "github:NixOS/nixpkgs/3b123acf9ae23738f45abb9fd15a0ae68fe9eeec#ruby_4_0": {
+      "last_modified": "1970-01-01T00:00:00Z",
+      "resolved": "github:NixOS/nixpkgs/3b123acf9ae23738f45abb9fd15a0ae68fe9eeec#ruby_4_0"
     },
     "github:NixOS/nixpkgs/nixpkgs-unstable": {
       "last_modified": "2025-09-25T01:21:52Z",
@@ -249,70 +234,20 @@
       "last_modified": "2023-02-24T09:01:09Z",
       "resolved": "github:NixOS/nixpkgs/7d0ed7f2e5aea07ab22ccb338d27fbe347ed2f11#mysql-client",
       "source": "devbox-search",
-      "version": "10.6.12"
-    },
-    "ruby@3.4.9": {
-      "last_modified": "2026-08-27T07:16:00Z",
-      "plugin_version": "0.0.2",
-      "resolved": "github:NixOS/nixpkgs/c27cdad491a991b11ed731760aa2ef8db0cb0410#ruby",
-      "source": "devbox-search",
-      "version": "3.4.9",
+      "version": "10.6.12",
       "systems": {
-        "aarch64-darwin": {
-          "outputs": [
-            {
-              "name": "out",
-              "path": "/nix/store/wlp5d65dh98apwcrgfb55gsa1z0y5g2a-ruby-3.4.9",
-              "default": true
-            },
-            {
-              "name": "devdoc",
-              "path": "/nix/store/1ylxl2imzhhaxrd9fwlyf53jybsz4iba-ruby-3.4.9-devdoc"
-            }
-          ],
-          "store_path": "/nix/store/wlp5d65dh98apwcrgfb55gsa1z0y5g2a-ruby-3.4.9"
-        },
-        "aarch64-linux": {
-          "outputs": [
-            {
-              "name": "out",
-              "path": "/nix/store/qnc9qf1r9vv8kr2pk0axrrf6sgyzwmhw-ruby-3.4.9",
-              "default": true
-            },
-            {
-              "name": "devdoc",
-              "path": "/nix/store/yxvc6sbhznlsgs3vilnayvydfag040fk-ruby-3.4.9-devdoc"
-            }
-          ],
-          "store_path": "/nix/store/qnc9qf1r9vv8kr2pk0axrrf6sgyzwmhw-ruby-3.4.9"
-        },
-        "x86_64-darwin": {
-          "outputs": [
-            {
-              "name": "out",
-              "path": "/nix/store/pj6sw5j7inzw14nx4mhad31bqr5xa7ky-ruby-3.4.9",
-              "default": true
-            },
-            {
-              "name": "devdoc",
-              "path": "/nix/store/rmqxa47vl3klg1ry4p8h3l1vigscqkk6-ruby-3.4.9-devdoc"
-            }
-          ],
-          "store_path": "/nix/store/pj6sw5j7inzw14nx4mhad31bqr5xa7ky-ruby-3.4.9"
-        },
         "x86_64-linux": {
           "outputs": [
             {
-              "name": "out",
-              "path": "/nix/store/wvg8wpsa52867glcdjrmm3pvaq2mwmvy-ruby-3.4.9",
+              "path": "/nix/store/4xslyxlr9iyqnc2d3glix9z1k21xcxpl-mariadb-client-10.6.12",
               "default": true
             },
             {
-              "name": "devdoc",
-              "path": "/nix/store/y1gn7vh201kc20ivpks3ca5q4n7fm6ig-ruby-3.4.9-devdoc"
+              "name": "man",
+              "path": "/nix/store/aardffvqb3am8gywqjh3qb4a51qy01l0-mariadb-client-10.6.12-man",
+              "default": true
             }
-          ],
-          "store_path": "/nix/store/wvg8wpsa52867glcdjrmm3pvaq2mwmvy-ruby-3.4.9"
+          ]
         }
       }
     }

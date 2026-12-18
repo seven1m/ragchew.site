@@ -230,7 +230,7 @@ GEM
       concurrent-ruby (~> 1.0)
     unicode-display_width (3.2.0)
       unicode-emoji (~> 4.1)
-    unicode-emoji (4.1.0)
+    unicode-emoji (4.3.0)
     uri (1.1.2)
     webmock (3.26.1)
       addressable (>= 2.8.0)
@@ -274,7 +274,7 @@ DEPENDENCIES
   with_advisory_lock
 
 RUBY VERSION
-   ruby 3.4.13
+   ruby 4.0.10
 
 BUNDLED WITH
    2.5.18
