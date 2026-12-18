@@ -25,6 +25,9 @@ module NetLike
   #
   def self.included(klass)
     klass.class_eval do
+      before_validation :assign_canonical_net
+      after_create :record_automatic_link
+
       scope :matching_conditions, ->(conditions) {
         t = arel_table
         scope = nil
@@ -40,5 +43,23 @@ module NetLike
         scope
       }
     end
+  end
+
+  private
+
+  def assign_canonical_net
+    return if name.blank? || canonical_net
+
+    self.canonical_net = CanonicalNetResolver.for_session!(self) do |match|
+      @automatic_link = [match.id, name]
+    end
+  end
+
+  def record_automatic_link
+    return unless @automatic_link == [canonical_net_id, name]
+
+    Tables::CanonicalNetEvent.record!(
+      canonical_net, kind: 'automatic', source_names: [name], frequency:, band:, mode:
+    )
   end
 end

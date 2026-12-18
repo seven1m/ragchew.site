@@ -1,0 +1,54 @@
+<form action="/admin/canonical-nets/rebuild-suggestions" method="post" class="inline">
+  <button>Update Suggestions</button>
+</form>
+
+<% if @suggested_canonical_net_groups.any? %>
+
+  <p>These groups look similar by normalized name, band, and frequency. Uncheck anything that does not belong, edit the canonical name if needed, then merge.</p>
+  <% @suggested_canonical_net_groups.each do |group| %>
+    <% details = group.canonical_nets.to_h { |net| [net.id, net.alias_details] } %>
+    <% suggested_name_counts = group.canonical_nets.each_with_object(Hash.new(0)) do |canonical_net, counts| %>
+      <% details.fetch(canonical_net.id).each do |detail| %>
+        <% counts[detail[:name]] += detail[:active_count] + detail[:closed_count] %>
+      <% end %>
+    <% end %>
+    <% suggested_name = suggested_name_counts.max_by { |name, count| [count, -group.raw_names.index(name).to_i] }&.first || group.canonical_nets.first&.canonical_name || group.raw_names.first %>
+    <div class="cn-review">
+      <form action="/admin/canonical-nets/merge" method="post">
+        <p><strong><%== group.frequency %> · <%== group.band %></strong></p>
+        <p>
+          <input
+            type="text"
+            name="canonical_name"
+            value="<%== make_value_safe_for_html_attribute(suggested_name) %>"
+            size="40"
+          />
+        </p>
+        <% group.canonical_nets.each do |canonical_net| %>
+          <% name_counts = details.fetch(canonical_net.id).map { |detail| [detail[:name], detail[:active_count] + detail[:closed_count]] } %>
+          <label style="display:block; margin: 6px 0;">
+            <input type="checkbox" name="canonical_net_ids[]" value="<%== canonical_net.id %>" checked />
+            <%== canonical_net.canonical_name %>
+            <% if name_counts.any? %>
+              <span class="cn-muted">(<%== name_counts.map { |name, count| "#{name} (#{count})" }.join(', ') %>)</span>
+            <% end %>
+          </label>
+        <% end %>
+        <p>
+          <button>Merge</button>
+        </p>
+      </form>
+      <form action="/admin/canonical-net-suggestions/ignore" method="post" class="inline">
+        <input type="hidden" name="signature" value="<%== make_value_safe_for_html_attribute(group.signature) %>"/>
+        <input type="hidden" name="summary" value="<%== make_value_safe_for_html_attribute("#{group.frequency} #{group.band}: #{group.canonical_nets.map(&:canonical_name).join(', ')}") %>"/>
+        <button>Dismiss Suggestion</button>
+      </form>
+    </div>
+  <% end %>
+<% else %>
+  <p><em>No suggested merges</em></p>
+<% end %>
+
+<% if @ignored_canonical_net_suggestion_count.positive? %>
+  <p><a href="/admin/ignored-canonical-net-suggestions"><%= @ignored_canonical_net_suggestion_count %> Ignored Suggestions...</a></p>
+<% end %>

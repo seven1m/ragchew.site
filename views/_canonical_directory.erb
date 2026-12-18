@@ -1,0 +1,82 @@
+<h2>Existing Canonical Names</h2>
+
+<p>Showing <%= @canonical_nets.size %> of <%= @canonical_nets_total_count %> canonical names.</p>
+
+<form action="/admin/canonical-nets/merge" method="post">
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th></th>
+          <th>Canonical Name</th>
+          <th>Active</th>
+          <th>Closed</th>
+          <th>Favorites</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @canonical_nets.each do |canonical_net| %>
+          <tr>
+            <td>
+              <input type="checkbox" name="canonical_net_ids[]" value="<%== canonical_net.id %>"/>
+            </td>
+            <td>
+              <a href="/admin/canonical-nets/<%== canonical_net.id %>" data-canonical-name="<%== make_value_safe_for_html_attribute(canonical_net.canonical_name) %>"><%== canonical_net.canonical_name %></a>
+            </td>
+            <td><%= @active_counts.fetch(canonical_net.id, 0) %></td>
+            <td><%= @closed_counts.fetch(canonical_net.id, 0) %></td>
+            <td><%= @favorite_counts.fetch(canonical_net.id, 0) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <p>
+    Check one or more rows above to merge visible canonical names:
+    <input type="text" name="canonical_name" id="manual-canonical-name" placeholder="canonical display name" size="40"/>
+    <button>Merge Selected</button>
+  </p>
+</form>
+
+<p>
+  <% if @offset > 0 %>
+    <a href="/admin/canonical-nets?view=directory<%== params[:name].present? ? "&name=#{url_escape(params[:name])}" : "" %>">start</a>
+  <% end %>
+  <% if @offset > 0 && @canonical_nets_more_pages %>
+    |
+  <% end %>
+  <% if @canonical_nets_more_pages %>
+    <a href="/admin/canonical-nets?offset=<%== @offset + @canonical_nets_per_page %><%== params[:name].present? ? "&name=#{url_escape(params[:name])}" : "" %>">more</a>
+  <% end %>
+</p>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const nameInput = document.getElementById("manual-canonical-name")
+    if (!nameInput) return
+
+    const checkboxes = Array.from(nameInput.form.querySelectorAll('input[name="canonical_net_ids[]"]'))
+
+    function updateCanonicalName() {
+      const checked = checkboxes.filter((checkbox) => checkbox.checked)
+      if (checked.length === 0) {
+        nameInput.value = ""
+        return
+      }
+
+      const firstChecked = checked[0]
+      const row = firstChecked.closest("tr")
+      const link = row && row.querySelector("a[data-canonical-name]")
+      if (link) {
+        nameInput.value = link.getAttribute("data-canonical-name")
+      }
+    }
+
+    checkboxes.forEach((checkbox) => {
+      checkbox.addEventListener("change", () => {
+        updateCanonicalName()
+      })
+    })
+  })
+</script>

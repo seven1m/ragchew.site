@@ -40,7 +40,14 @@ class CanonicalNetResolver
     end
 
     def for_session!(session)
-      resolve(session.name) || automatic_match(session) || ensure_for_name!(session.name, club_id: session.club_id)
+      existing = resolve(session.name)
+      return existing if existing
+
+      match = automatic_match(session)
+      return ensure_for_name!(session.name, club_id: session.club_id) unless match
+
+      yield match if block_given?
+      match
     end
 
     def representative_for(canonical_net)

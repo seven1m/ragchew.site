@@ -19,7 +19,6 @@ module Tables
     validates :started_at, presence: true
 
     after_create :send_notifications
-    before_validation :assign_canonical_net
 
     def as_json(options = nil)
       super(options).merge(
@@ -31,12 +30,6 @@ module Tables
     end
 
     private
-
-    def assign_canonical_net
-      return unless name.present?
-
-      self.canonical_net ||= CanonicalNetResolver.for_session!(self)
-    end
 
     def send_notifications
       return unless canonical_net

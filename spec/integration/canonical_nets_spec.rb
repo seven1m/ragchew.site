@@ -59,6 +59,7 @@ RSpec.describe 'canonical nets' do
   end
 
   before do
+    Tables::CanonicalNetEvent.delete_all
     Tables::FavoriteNet.delete_all
     Tables::ClosedNet.delete_all
     Tables::Net.delete_all
@@ -287,6 +288,18 @@ RSpec.describe 'canonical nets' do
     expect(last_response.body).not_to include('Unrelated Net')
   end
 
+  it 'opens suggested merges separately and stays there after refreshing' do
+    admin = create_user(call_sign: 'K1ADMIN')
+    admin.update!(admin: true)
+    get '/admin/canonical-nets', {}, session_env_for(admin)
+    expect(last_response.body).to include('href="/admin/canonical-nets?view=suggestions"')
+    post '/admin/canonical-nets/rebuild-suggestions', {}, session_env_for(admin)
+    expect(last_response.location).to end_with('/admin/canonical-nets?view=suggestions')
+    follow_redirect!
+    expect(last_response.body).to include('aria-current="page">Suggested merges', 'No suggested merges')
+    expect(last_response.body).not_to include('Recent activity')
+  end
+
   it 'shows per-name counts in suggested merges' do
     admin = create_user(call_sign: 'K1ADMIN')
     admin.update!(admin: true)
@@ -305,7 +318,7 @@ RSpec.describe 'canonical nets' do
       raw_names: ['Metro Weather Net', 'Metro WX Net'].to_json
     )
 
-    get '/admin/canonical-nets', {}, session_env_for(admin)
+    get '/admin/canonical-nets', { view: 'suggestions' }, session_env_for(admin)
 
     expect(last_response.status).to eq(200)
     expect(last_response.body).to include('Metro Weather Net (1)')
@@ -332,7 +345,7 @@ RSpec.describe 'canonical nets' do
       raw_names: ['Metro Weather Net', 'Metro WX Net'].to_json
     )
 
-    get '/admin/canonical-nets', {}, session_env_for(admin)
+    get '/admin/canonical-nets', { view: 'suggestions' }, session_env_for(admin)
 
     expect(last_response.status).to eq(200)
     expect(last_response.body).to include('name="canonical_name"')
@@ -444,6 +457,60 @@ RSpec.describe 'canonical nets' do
     expect(user.favorite_nets.where(canonical_net_id: canonical_net.id)).to be_empty
   end
 
+  it 'shows automatic links once and filters them separately from manual merges' do
+    admin = create_user(call_sign: 'K1ADMIN')
+    admin.update!(admin: true)
+    target = Tables::CanonicalNet.create!(canonical_name: 'Metro Weather Net')
+    create_closed_net(canonical_net: target, name: target.canonical_name, started_at: 1.day.ago)
+    server = create_server
+    net = create_active_net(server:, canonical_net: nil, name: 'Metro-Weather')
+    Tables::ClosedNet.from_net(net).save!
+    net.destroy!
+    create_active_net(server:, canonical_net: nil, name: 'Metro-Weather')
+    expect(Tables::CanonicalNetEvent.count).to eq(1)
+
+    source = Tables::CanonicalNet.create!(canonical_name: 'Old WX <script>alert(1)</script>')
+    target.merge!(other_groups: [source], canonical_name: target.canonical_name, actor: admin.call_sign)
+    get '/admin/canonical-nets', {}, session_env_for(admin)
+    expect(last_response.body).to include('Merged by K1ADMIN', 'Metro-Weather', '146.52 · 2m · FM')
+    expect(last_response.body).not_to include('<script>alert(1)</script>')
+    expect(last_response.body.index('Old WX')).to be < last_response.body.index('Metro-Weather')
+
+    get '/admin/canonical-nets', { kind: 'automatic' }, session_env_for(admin)
+    expect(last_response.body).to include('Metro-Weather')
+    expect(last_response.body).not_to include('Old WX')
+    get '/admin/canonical-nets', { kind: 'manual' }, session_env_for(admin)
+    expect(last_response.body).to include('Old WX')
+    expect(last_response.body).not_to include('Metro-Weather')
+  end
+
+  it 'paginates activity by event time and preserves the filter' do
+    admin = create_user(call_sign: 'K1ADMIN')
+    admin.update!(admin: true)
+    target = Tables::CanonicalNet.create!(canonical_name: 'Metro Weather Net')
+    21.times do |i|
+      Tables::CanonicalNetEvent.record!(target, kind: 'manual', source_names: ["Group #{i}."], created_at: i.hours.ago)
+    end
+    get '/admin/canonical-nets', { kind: 'manual' }, session_env_for(admin)
+    expect(last_response.body).to include('Group 0.')
+    expect(last_response.body).not_to include('Group 20.')
+    cursor = last_response.body[/kind=manual&amp;before=(\d+)/, 1]
+    get '/admin/canonical-nets', { kind: 'manual', before: cursor }, session_env_for(admin)
+    expect(last_response.body).to include('Group 20.')
+    expect(last_response.body).not_to include('Group 19.')
+  end
+
+  it 'keeps merge history after the destination is removed' do
+    admin = create_user(call_sign: 'K1ADMIN')
+    admin.update!(admin: true)
+    target = Tables::CanonicalNet.create!(canonical_name: 'Metro Weather Net')
+    source = Tables::CanonicalNet.create!(canonical_name: 'Old WX')
+    target.merge!(other_groups: [source], canonical_name: target.canonical_name)
+    target.destroy!
+    get '/admin/canonical-nets', {}, session_env_for(admin)
+    expect(last_response.body).to include('Old WX', 'Metro Weather Net (no longer listed)')
+  end
+
   it 'merges canonical nets through the admin route' do
     admin = create_user(call_sign: 'K1ADMIN')
     admin.update!(admin: true)
@@ -458,6 +525,10 @@ RSpec.describe 'canonical nets' do
 
     expect(last_response.status).to eq(302)
     expect(last_response.headers['Location']).to eq('http://example.org/admin/canonical-nets?name=Merged+Metro+Net')
+    event = Tables::CanonicalNetEvent.sole
+    expect(event.actor).to eq('K1ADMIN')
+    expect(event.source_names).to contain_exactly('Metro Weather Net', 'Metro WX')
+    expect(event.canonical_name).to eq('Merged Metro Net')
     expect(target.reload.canonical_name).to eq('Merged Metro Net')
     expect(Tables::CanonicalNet.exists?(source.id)).to eq(false)
     expect(favorite.reload.canonical_net_id).to eq(target.id)

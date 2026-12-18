@@ -1897,22 +1897,43 @@ end
 get '/admin/canonical-nets' do
   require_admin!
 
-  scope = Tables::CanonicalNet.order(:canonical_name)
-  if params[:name].present?
-    terms = params[:name].split('|').map(&:strip).reject(&:empty?).uniq
-    like_terms = terms.map { |term| "%#{term.gsub(/[\\%_]/) { |char| "\\#{char}" }}%" }
-    if like_terms.any?
-      conditions = Array.new(like_terms.size, 'canonical_name like ?').join(' OR ')
-      scope = scope.where(conditions, *like_terms)
+  @page_title = 'Canonical Nets'
+  @review = params[:view] == 'suggestions'
+  @directory = params[:view] == 'directory' || params.key?(:name) || params.key?(:offset)
+  @offset = [params[:offset].to_i, 0].max
+  if @review
+    @suggested_canonical_net_groups = CanonicalNetResolver.suggestions
+    @ignored_canonical_net_suggestion_count = Tables::IgnoredCanonicalNetSuggestion.count
+  elsif @directory
+    scope = Tables::CanonicalNet.order(:canonical_name)
+    if params[:name].present?
+      terms = params[:name].split('|').map(&:strip).reject(&:empty?).uniq
+      like_terms = terms.map { |term| "%#{term.gsub(/[\\%_]/) { |char| "\\#{char}" }}%" }
+      if like_terms.any?
+        conditions = Array.new(like_terms.size, 'canonical_name like ?').join(' OR ')
+        scope = scope.where(conditions, *like_terms)
+      end
     end
-  end
 
-  @canonical_nets_total_count = scope.count
-  @canonical_nets_per_page = 100
-  @canonical_nets = scope.offset(params[:offset].to_i).limit(@canonical_nets_per_page).includes(:nets, :closed_nets, :favorite_nets).to_a
-  @canonical_nets_more_pages = (@canonical_nets_total_count - params[:offset].to_i) > @canonical_nets_per_page
-  @suggested_canonical_net_groups = CanonicalNetResolver.suggestions
-  @ignored_canonical_net_suggestion_count = Tables::IgnoredCanonicalNetSuggestion.count
+    @canonical_nets_total_count = scope.count
+    @canonical_nets_per_page = 100
+    @canonical_nets = scope.offset(@offset).limit(@canonical_nets_per_page).to_a
+    @canonical_nets_more_pages = (@canonical_nets_total_count - @offset) > @canonical_nets_per_page
+    ids = @canonical_nets.map(&:id)
+    @active_counts, @closed_counts, @favorite_counts = [Tables::Net, Tables::ClosedNet, Tables::FavoriteNet].map do |model|
+      model.where(canonical_net_id: ids).group(:canonical_net_id).count
+    end
+  else
+    @event_kind = %w[manual automatic].include?(params[:kind]) ? params[:kind] : 'all'
+    events = Tables::CanonicalNetEvent.order(created_at: :desc, id: :desc)
+    events = events.where(kind: @event_kind) unless @event_kind == 'all'
+    if params[:before].present? && (cursor = events.find_by(id: params[:before].to_i))
+      events = events.where('(created_at, id) < (?, ?)', cursor.created_at, cursor.id)
+    end
+    @events = events.includes(:canonical_net).limit(21).to_a
+    @more_events = @events.pop if @events.size > 20
+    @event_counts = Tables::CanonicalNetEvent.where('created_at >= ?', 30.days.ago).group(:kind).count
+  end
 
   erb :admin_canonical_nets
 end
@@ -1921,7 +1942,7 @@ post '/admin/canonical-nets/rebuild-suggestions' do
   require_admin!
 
   CanonicalNetResolver.rebuild_cached_suggestions!
-  redirect '/admin/canonical-nets'
+  redirect '/admin/canonical-nets?view=suggestions'
 end
 
 get '/admin/ignored-canonical-net-suggestions' do
@@ -1987,7 +2008,7 @@ post '/admin/canonical-nets/merge' do
            end
   other_groups = canonical_nets.reject { |canonical_net| canonical_net.id == target.id }
 
-  target.merge!(other_groups:, canonical_name: desired_name)
+  target.merge!(other_groups:, canonical_name: desired_name, actor: @user.call_sign)
 
   redirect "/admin/canonical-nets?name=#{url_escape(target.canonical_name)}"
 end
@@ -2037,14 +2058,14 @@ post '/admin/canonical-net-suggestions/ignore' do
   end
   Tables::SuggestedCanonicalNetMerge.where(signature:).delete_all
 
-  redirect '/admin/canonical-nets'
+  redirect '/admin/canonical-nets?view=suggestions'
 end
 
 delete '/admin/canonical-net-suggestions/:id' do
   require_admin!
 
   Tables::IgnoredCanonicalNetSuggestion.find(params[:id]).destroy!
-  redirect '/admin/canonical-nets'
+  redirect '/admin/canonical-nets?view=suggestions'
 end
 
 get '/admin/nets/:id' do

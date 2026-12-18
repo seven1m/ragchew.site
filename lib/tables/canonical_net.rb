@@ -46,9 +46,11 @@ module Tables
       end
     end
 
-    def merge!(other_groups:, canonical_name:)
+    def merge!(other_groups:, canonical_name:, actor: nil)
       other_groups = Array(other_groups).compact.reject { |group| group.id == id }
       new_name = canonical_name.to_s.strip.presence || self.canonical_name
+      sources = other_groups.map(&:canonical_name)
+      sources.unshift(self.canonical_name) if new_name != self.canonical_name
       merged_club_id = club_id || other_groups.map(&:club_id).compact.first
 
       transaction do
@@ -70,6 +72,7 @@ module Tables
           end
 
           other_groups.each(&:destroy!)
+          CanonicalNetEvent.record!(self, kind: 'manual', actor:, source_names: sources)
         end
 
         favorite_nets.update_all(net_name: self.canonical_name)
