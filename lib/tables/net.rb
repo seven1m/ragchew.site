@@ -35,7 +35,7 @@ module Tables
     def assign_canonical_net
       return unless name.present?
 
-      self.canonical_net ||= CanonicalNetResolver.resolve(name) || CanonicalNetResolver.ensure_for_name!(name, club_id:)
+      self.canonical_net ||= CanonicalNetResolver.for_session!(self)
     end
 
     def send_notifications

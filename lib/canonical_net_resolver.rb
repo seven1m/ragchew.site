@@ -39,6 +39,10 @@ class CanonicalNetResolver
         Tables::ClosedNet.where(name: cleaned_name).order(started_at: :desc).first&.canonical_net
     end
 
+    def for_session!(session)
+      resolve(session.name) || automatic_match(session) || ensure_for_name!(session.name, club_id: session.club_id)
+    end
+
     def representative_for(canonical_net)
       active = canonical_net.representative_active_net
       return { type: :active, record: active } if active
@@ -53,7 +57,7 @@ class CanonicalNetResolver
       ignored_signatures = Tables::IgnoredCanonicalNetSuggestion.pluck(:signature).to_set
       groups = Hash.new { |hash, key| hash[key] = [] }
       rows_for_suggestions.each do |row|
-        next if row[:canonical_net_id].nil?
+        next if row[:canonical_net_id].nil? || test_name?(row[:name])
 
         signature = [
           row[:band].to_s.downcase,
@@ -74,7 +78,7 @@ class CanonicalNetResolver
           next if ids.size < 2
 
           canonical_nets = Tables::CanonicalNet.where(id: ids).order(:canonical_name).to_a
-          next if canonical_nets.size < 2
+          next if canonical_nets.size < 2 || canonical_nets.any? { |net| test_name?(net.canonical_name) }
 
           Suggestion.new(
             band: rows.first[:band],
@@ -96,9 +100,11 @@ class CanonicalNetResolver
 
     def suggestions(limit: 20)
       rows = Tables::SuggestedCanonicalNetMerge.order(:band, :frequency, :normalized_name, :id).to_a
-      rows.filter_map do |row|
+      visible = rows.filter_map do |row|
+        next if row.raw_names.any? { |name| test_name?(name) }
+
         canonical_nets = row.canonical_nets
-        next if canonical_nets.size < 2
+        next if canonical_nets.size < 2 || canonical_nets.any? { |net| test_name?(net.canonical_name) }
 
         Suggestion.new(
           band: row.band,
@@ -108,13 +114,12 @@ class CanonicalNetResolver
           canonical_nets: canonical_nets,
           raw_names: row.raw_names,
         )
-      end.first(limit)
+      end
+      limit ? visible.first(limit) : visible
     end
 
     def suggestion_count
-      Tables::SuggestedCanonicalNetMerge.order(:band, :frequency, :normalized_name, :id).count do |row|
-        row.canonical_nets.size >= 2
-      end
+      suggestions(limit: nil).size
     end
 
     def rebuild_cached_suggestions!(limit: 10_000, progress: nil)
@@ -152,6 +157,46 @@ class CanonicalNetResolver
     end
 
     private
+
+    def test_name?(name)
+      # NetLogger also sees prefixes like TESTPropagation Group Roundtable.
+      name.to_s.strip.tr('_', ' ').match?(/(?i:\btest\b)|\ATEST(?=[A-Z][a-z])/)
+    end
+
+    def formatting_key(name)
+      name.strip.downcase.sub(/\s+net\z/, '').gsub(/[^a-z0-9]/, '')
+    end
+
+    def automatic_match(session)
+      return if test_name?(session.name) || !session.name.ascii_only?
+      return if [session.band, session.frequency, session.mode].any?(&:blank?)
+
+      base = session.name.strip.sub(/\s+net\z/i, '')
+      formatted = formatting_key(session.name)
+      return if formatted.length < 10
+
+      # Use the existing index, then verify without expanding ordinals or abbreviations.
+      key = compressed_name(base)
+
+      candidates = Tables::CanonicalNet.where(compressed_name: [key, "#{key}net"])
+      radio = session.attributes.slice('band', 'frequency', 'mode')
+      matches = candidates.select do |candidate|
+        candidate.nets.exists?(radio) ||
+          candidate.closed_nets.where('started_at > ?', 180.days.ago).exists?(radio)
+      end
+      return unless matches.one?
+
+      candidate = matches.first
+      name = candidate.canonical_name
+      return if test_name?(name) || !name.ascii_only?
+      return unless formatting_key(name) == formatted
+      return if session.club_id && candidate.club_id && session.club_id != candidate.club_id
+
+      signature = suggestion_signature(session.frequency, session.band, [name, session.name])
+      return if Tables::IgnoredCanonicalNetSuggestion.exists?(signature:)
+
+      candidate
+    end
 
     def rows_for_suggestions
       active_rows = Tables::Net.select(:canonical_net_id, :name, :band, :frequency).map do |net|

@@ -95,7 +95,91 @@ RSpec.describe CanonicalNetResolver do
     end
   end
 
+  describe 'automatic matching' do
+    let(:original) { Tables::CanonicalNet.create!(canonical_name: 'Mid Counties Traffic Net') }
+
+    before do
+      create_closed_net(canonical_net: original, name: original.canonical_name, started_at: 2.days.ago)
+    end
+
+    it 'links a formatting variant without a trailing Net and preserves its logged name' do
+      name = 'MID-COUNTIES Traffic'
+      net = create_active_net(server: create_server, canonical_net: nil, name:)
+      expect(net.canonical_net).to eq(original)
+      expect(net.reload.name).to eq(name)
+      expect(described_class.resolve(name)).to eq(original)
+    end
+
+    it 'links a closed session with an added standalone Net' do
+      original.update!(canonical_name: 'Mid Counties Traffic')
+      net = create_closed_net(canonical_net: nil, name: 'MidCounties Traffic Net', started_at: Time.now)
+      expect(net.canonical_net).to eq(original)
+    end
+
+    it 'leaves other frequencies, modes, bands and session qualifiers separate' do
+      [{ frequency: '146.88' }, { band: '70cm' }, { mode: 'SSB' }, { name: 'Mid Counties Traffic Late' }].each do |attrs|
+        net = Tables::Net.new({ name: 'Mid-Counties Traffic', band: '2m', frequency: '146.52', mode: 'FM' }.merge(attrs))
+        expect(described_class.for_session!(net)).not_to eq(original)
+        Tables::CanonicalNet.where.not(id: original.id).delete_all
+      end
+    end
+
+    it 'keeps conflicting clubs separate' do
+      first = Tables::Club.create!(name: 'East')
+      second = Tables::Club.create!(name: 'West')
+      original.update!(club: first)
+      net = Tables::Net.new(name: 'Mid-Counties Traffic', band: '2m', frequency: '146.52', mode: 'FM', club: second)
+      expect(described_class.for_session!(net)).not_to eq(original)
+    ensure
+      first&.destroy!
+      second&.destroy!
+    end
+
+    it 'keeps test sessions separate even when their formatting matches' do
+      original.update!(canonical_name: 'Mid Counties Traffic Test')
+      net = create_active_net(server: create_server, canonical_net: nil, name: 'Mid-Counties Traffic (TEST)')
+      expect(net.canonical_net).not_to eq(original)
+    end
+
+    it 'respects ignored pairs' do
+      name = 'Mid-Counties Traffic'
+      signature = described_class.suggestion_signature('146.52', '2m', [original.canonical_name, name])
+      Tables::IgnoredCanonicalNetSuggestion.create!(signature:)
+      expect(create_active_net(server: create_server, canonical_net: nil, name:).canonical_net).not_to eq(original)
+    end
+
+    it 'does not choose between competing identities' do
+      other = Tables::CanonicalNet.create!(canonical_name: 'MidCounties Traffic Net')
+      create_closed_net(canonical_net: other, name: other.canonical_name, started_at: 1.day.ago)
+      net = create_active_net(server: create_server, canonical_net: nil, name: 'Mid-Counties Traffic')
+      expect([original, other]).not_to include(net.canonical_net)
+    end
+  end
+
   describe '.computed_suggestions' do
+    it 'hides test aliases in the existing cache and in the admin count' do
+      ids = ['Metro Weather', 'Metro Weather Net'].map do |name|
+        Tables::CanonicalNet.create!(canonical_name: name).id
+      end
+      Tables::SuggestedCanonicalNetMerge.create!(
+        signature: 'old', canonical_net_ids: ids.to_json, raw_names: ['Metro Weather', 'Metro Weather TEST'].to_json,
+        band: '2m', frequency: '146.52', normalized_name: 'metro weather'
+      )
+      expect(described_class.suggestions).to be_empty
+      expect(described_class.suggestion_count).to eq(0)
+    end
+
+    it 'filters test markers before clustering while retaining contest names' do
+      ['Propagation Group Roundtable', 'TESTPropagation Group Roundtable', 'Propagation Group Roundtable (test)',
+       'County Contest Group', 'County Contest Group Net'].each do |name|
+        group = Tables::CanonicalNet.create!(canonical_name: name)
+        create_closed_net(canonical_net: group, name:, started_at: 2.days.ago)
+      end
+      described_class.rebuild_cached_suggestions!
+      expect(described_class.suggestion_count).to eq(1)
+      expect(described_class.suggestions.first.raw_names).to contain_exactly('County Contest Group', 'County Contest Group Net')
+    end
+
     it 'suggests merges for similar names on the same frequency and band' do
       server = create_server
       first = Tables::CanonicalNet.create!(canonical_name: 'Mid Counties Traffic Net')
