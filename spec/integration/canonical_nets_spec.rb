@@ -71,6 +71,57 @@ RSpec.describe 'canonical nets' do
     Tables::User.delete_all
   end
 
+  describe 'canonical net tasks' do
+    def run_task(name, input)
+      previous = [$stdin, $stdout]
+      $stdin = StringIO.new(input)
+      $stdout = StringIO.new
+      task = Rake::Task["canonical_nets:#{name}"]
+      task.reenable
+      task.invoke
+      $stdout.string
+    ensure
+      $stdin, $stdout = previous
+    end
+
+    let(:target) { Tables::CanonicalNet.create!(canonical_name: 'Metro Weather Net') }
+    let(:source) { Tables::CanonicalNet.create!(canonical_name: 'Metro WX') }
+    let(:plan) { [{ target: target.id, sources: [source.id], name: 'Metro Weather' }].to_json }
+
+    it 'finds aliases and counts the entire group without counting unrelated nets' do
+      create_active_net(server: create_server, canonical_net: source, name: "Metro's EchoLink")
+      create_closed_net(canonical_net: source, name: 'Local WX', started_at: Time.now)
+      create_closed_net(canonical_net: target, name: 'Other Net', started_at: Time.now)
+      result = JSON.parse(run_task(:investigate, "Metro's Echo|patrol"))
+      expect(result).to include('id' => source.id, 'sessions' => 2, 'spellings' => 2)
+    end
+
+    it 'previews without writing and applies the saved snapshot with deduplicated favorites' do
+      user = create_user(call_sign: 'K1FAVE')
+      [target, source].each { |net| Tables::FavoriteNet.create!(user:, canonical_net: net) }
+      active = create_active_net(server: create_server, canonical_net: source, name: 'Metro WX')
+      closed = create_closed_net(canonical_net: source, name: 'Local WX', started_at: Time.now)
+      preview = run_task(:preview_merge, plan)
+      expect(Tables::CanonicalNetEvent.count).to eq(0)
+      expect(active.reload.canonical_net_id).to eq(source.id)
+      run_task(:apply_merge, preview)
+      expect(active.reload.canonical_net_id).to eq(target.id)
+      expect(closed.reload.canonical_net_id).to eq(target.id)
+      expect(user.favorite_nets.sole.net_name).to eq('Metro Weather')
+      expect(Tables::CanonicalNetEvent.sole.kind).to eq('manual')
+    end
+
+    it 'rejects an edited plan and new sessions after preview' do
+      preview = run_task(:preview_merge, plan)
+      edited = JSON.parse(preview)
+      edited['plan'].first['name'] = 'Changed'
+      expect { run_task(:apply_merge, edited.to_json) }.to raise_error('Plan or data changed')
+      create_closed_net(canonical_net: source, name: 'Local WX', started_at: Time.now)
+      expect { run_task(:apply_merge, preview) }.to raise_error('Plan or data changed')
+      expect(Tables::CanonicalNet.count).to eq(2)
+    end
+  end
+
   it 'backfills missing canonical net clubs from active and closed nets' do
     club = Tables::Club.create!(name: 'Metro Club')
     active_canonical = Tables::CanonicalNet.create!(canonical_name: 'Metro Weather Net')

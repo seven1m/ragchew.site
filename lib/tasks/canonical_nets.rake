@@ -1,4 +1,51 @@
+require_relative '../canonical_net_merge'
+
 namespace :canonical_nets do
+  desc 'Find canonical groups by name or alias (read a MySQL regular expression from stdin)'
+  task :investigate do
+    query = $stdin.read.strip
+    raise 'Provide a search pattern' if query.empty?
+
+    connection = Tables::CanonicalNet.connection
+    pattern = connection.quote(query.downcase)
+    results = connection.select_all(<<~SQL)
+      WITH sessions AS (
+        SELECT canonical_net_id, name, frequency, band, mode, started_at, net_control, net_logger FROM nets
+        UNION ALL
+        SELECT canonical_net_id, name, frequency, band, mode, started_at, net_control, net_logger FROM closed_nets
+      ), candidates AS (
+        SELECT id FROM canonical_nets WHERE LOWER(canonical_name) REGEXP #{pattern}
+        UNION
+        SELECT canonical_net_id FROM sessions WHERE LOWER(name) REGEXP #{pattern}
+      )
+      SELECT c.id, c.canonical_name, c.club_id, COUNT(s.name) AS sessions,
+             COUNT(DISTINCT BINARY s.name) AS spellings,
+             MIN(s.started_at) AS first_seen, MAX(s.started_at) AS last_seen,
+             GROUP_CONCAT(DISTINCT s.frequency) AS frequencies,
+             GROUP_CONCAT(DISTINCT s.band) AS bands,
+             GROUP_CONCAT(DISTINCT s.mode) AS modes,
+             GROUP_CONCAT(DISTINCT HOUR(s.started_at)) AS utc_hours,
+             GROUP_CONCAT(DISTINCT TRIM(s.net_control)) AS controls,
+             GROUP_CONCAT(DISTINCT TRIM(SUBSTRING_INDEX(s.net_logger, '-', 1))) AS loggers
+      FROM candidates k JOIN canonical_nets c ON c.id=k.id
+      LEFT JOIN sessions s ON s.canonical_net_id=c.id
+      GROUP BY c.id, c.canonical_name, c.club_id ORDER BY sessions DESC, c.id
+    SQL
+    results.each { |row| puts JSON.generate(row) }
+  end
+
+  desc 'Preview a JSON merge plan from stdin and print its recovery snapshot'
+  task :preview_merge do
+    puts CanonicalNetMerge.new(JSON.parse($stdin.read)).preview
+  end
+
+  desc 'Apply a reviewed recovery snapshot from stdin if the data is unchanged'
+  task :apply_merge do
+    snapshot = JSON.parse($stdin.read)
+    CanonicalNetMerge.new(snapshot.fetch('plan')).apply!(snapshot)
+    puts "Merged #{snapshot.fetch('nets').size} groups into #{snapshot.fetch('plan').size} canonical nets"
+  end
+
   desc 'Backfill canonical net ids for existing nets, closed nets, and favorite nets'
   task :backfill do
     net_scope = Tables::Net.where(canonical_net_id: nil)

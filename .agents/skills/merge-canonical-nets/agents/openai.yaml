@@ -1,0 +1,4 @@
+interface:
+  display_name: "Merge Canonical Nets"
+  short_description: "Investigate duplicate RagChew nets and verify approved merges"
+  default_prompt: "Use $merge-canonical-nets to investigate split net identities and recommend merges using session history."
